@@ -250,9 +250,9 @@ React では、JSX の属性としてイベントハンドラを指定するこ�
 
 ```tsx
 function Button() {
-  function handleClick() {
+  const handleClick = () => {
     // 実行したい処理
-  }
+  };
 
   return <button onClick={handleClick}>クリック</button>;
 }
@@ -761,9 +761,9 @@ React が管理する `roomId` と接続先も同期しています。
 
 ```tsx
 function SettingsForm({ settings }: Props) {
-  function handleSaveClick() {
+  const handleSaveClick = () => {
     saveSettings(settings);
-  }
+  };
 
   return (
     <button onClick={handleSaveClick}>
@@ -855,11 +855,11 @@ JSX の `onKeyDown` 属性を利用することができます。
 
 ```tsx
 useEffect(() => {
-  function handleKeyDown(event: KeyboardEvent) {
+  const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key === "Escape") {
       dismissAllToasts();
     }
-  }
+  };
 
   window.addEventListener("keydown", handleKeyDown);
 
@@ -909,9 +909,9 @@ flowchart TD
 
 ```tsx
 useEffect(() => {
-  function handleOffline() {
+  const handleOffline = () => {
     showToast("オフラインになりました");
-  }
+  };
 
   window.addEventListener("offline", handleOffline);
 
@@ -997,11 +997,11 @@ useEffect(() => {
 useEffect(() => {
   const socket = new WebSocket("wss://example.com/ws");
 
-  function handleMessage(event: MessageEvent) {
+  const handleMessage = (event: MessageEvent) => {
     if (typeof event.data === "string") {
       showToast(event.data);
     }
-  }
+  };
 
   socket.addEventListener("message", handleMessage);
 
@@ -1060,11 +1060,11 @@ useEffect(() => {
 
 ```tsx
 useEffect(() => {
-  function handleOffline() {
+  const handleOffline = () => {
     if (!muted) {
       showToast("オフラインになりました");
     }
-  }
+  };
 
   window.addEventListener("offline", handleOffline);
 
@@ -1093,9 +1093,9 @@ const onOffline = useEffectEvent(() => {
 });
 
 useEffect(() => {
-  function handleOffline() {
+  const handleOffline = () => {
     onOffline();
-  }
+  };
 
   window.addEventListener("offline", handleOffline);
 
