@@ -1684,3 +1684,243 @@ createRoot(document.getElementById("root")!).render(
 
 **何のライフサイクルに紐づく処理なのか** についても、
 考慮することが重要です。
+
+# useEffect の分割境界を考える
+
+ここまでの解説でも触れたように、
+実際の開発においては、複数のパターンを組み合わせて副作用を記述する場合もあります。
+
+ここで注意したいのは、
+**副作用のパターンを分類することと、`useEffect` を分割することは別の話である**
+という点です。
+
+例えば、パターン B-2 で解説した WebSocket の具体例では、
+外部サーバとの接続管理とイベントハンドラの登録・解除を、
+一つの `useEffect` 内に記述していました。
+
+これらの処理は密接に関係しているため、
+無理に別々の `useEffect` に分割する必要はありません。
+
+では、どのような基準で `useEffect` を分割すれば良いのでしょうか？
+
+## 独立した同期処理を一つの useEffect に記述した場合
+
+例えば、チャットルームを表示するコンポーネントにおいて、
+以下の 2 つの処理を行いたい場合を考えてみましょう。
+
+- 現在選択されているチャットルームとの接続を維持する
+- ブラウザのページタイトルに、チャットルームの表示名を反映する
+
+これらはどちらも、外部システムとの同期を目的とした処理です。
+
+そのため、以下のように一つの `useEffect` 内に記述することもできます。
+
+```tsx
+useEffect(() => {
+  const connection = createConnection(roomId);
+  connection.connect();
+
+  const previousTitle = document.title;
+  document.title = roomName;
+
+  return () => {
+    connection.disconnect();
+    document.title = previousTitle;
+  };
+}, [roomId, roomName]);
+```
+
+ここでは、`roomId` がチャットルームの ID、
+`roomName` がチャットルームの表示名であるとします。
+
+しかし、この実装では、
+チャットルームの表示名のみが変更された場合にも、
+チャットルームとの接続を一度解除し、再接続することになります。
+
+そもそも、チャットルームの表示名が変化したからといって、
+外部サーバとの接続を確立し直す必要はありません。
+
+ここで、それぞれの同期処理について整理してみましょう。
+
+| 同期の目的 | 同期に必要なリアクティブな値 |
+| --- | --- |
+| 選択されているチャットルームとの接続を維持する | `roomId` |
+| ブラウザのページタイトルにチャットルームの表示名を反映する | `roomName` |
+
+このように、これらは本来、互いに独立した同期処理です。
+
+### 独立した同期処理ごとに useEffect を分割する
+
+先程の具体例について、
+それぞれの同期処理を別々の `useEffect` に分割してみましょう。
+
+```tsx
+useEffect(() => {
+  const connection = createConnection(roomId);
+  connection.connect();
+
+  return () => {
+    connection.disconnect();
+  };
+}, [roomId]);
+
+useEffect(() => {
+  const previousTitle = document.title;
+  document.title = roomName;
+
+  return () => {
+    document.title = previousTitle;
+  };
+}, [roomName]);
+```
+
+このように記述することで、
+それぞれの同期に必要なリアクティブな値が変化した際に、
+対応する同期処理のみが再実行されるようになります。
+
+つまり、チャットルームの表示名が変化した場合にも、
+外部サーバとの接続を維持したまま、
+ページタイトルのみを更新することができます。
+
+React の公式ドキュメントでも、
+**それぞれのエフェクトを独立した同期処理として考えること** が推奨されています。
+
+https://ja.react.dev/learn/lifecycle-of-reactive-effects
+
+## 密接に関係する同期処理を別々の useEffect に記述した場合
+
+逆に、密接に関係する同期処理を、
+無理に別々の `useEffect` に分割した場合についても考えてみましょう。
+
+パターン B-2 で解説した WebSocket の具体例を応用し、
+React が管理する `socketUrl` に応じて接続先を変更したいとします。
+
+ここで、WebSocket の生成・破棄とイベントハンドラの登録・解除を、
+それぞれ別々の `useEffect` に記述してみましょう。
+
+```tsx
+const socketRef = useRef<WebSocket | null>(null);
+
+useEffect(() => {
+  const socket = new WebSocket(socketUrl);
+  socketRef.current = socket;
+
+  return () => {
+    socket.close();
+    socketRef.current = null;
+  };
+}, [socketUrl]);
+
+useEffect(() => {
+  const socket = socketRef.current;
+  if (!socket) return;
+
+  const handleMessage = (event: MessageEvent) => {
+    showToast(event.data);
+  };
+
+  socket.addEventListener("message", handleMessage);
+
+  return () => {
+    socket.removeEventListener("message", handleMessage);
+  };
+}, []);
+```
+
+この例では、WebSocket の参照を別の `useEffect` に受け渡すために、
+`useRef` を利用しています。
+
+しかし、この実装では、`socketUrl` の値が変化した際に、
+WebSocket は新しく生成されるものの、
+新しい WebSocket に対してイベントハンドラが登録されません。
+
+2 つ目の `useEffect` が再実行されないためです。
+
+この問題に対処するためには、
+2 つ目の `useEffect` についても `socketUrl` の変化に合わせて
+再同期するように実装する必要があります。
+
+### 一つの同期処理として useEffect にまとめる
+
+しかし、そもそも今回の例では、
+WebSocket の生成・破棄と、それに対するイベントハンドラの登録・解除を、
+別々の同期処理として扱う必要があるのでしょうか？
+
+これらの処理は密接に関係しているため、
+以下のように一つの `useEffect` 内に記述することができます。
+
+```tsx
+useEffect(() => {
+  const socket = new WebSocket(socketUrl);
+
+  const handleMessage = (event: MessageEvent) => {
+    showToast(event.data);
+  };
+
+  socket.addEventListener("message", handleMessage);
+
+  return () => {
+    socket.removeEventListener("message", handleMessage);
+    socket.close();
+  };
+}, [socketUrl]);
+```
+
+このように記述することで、
+WebSocket の生成・破棄とイベントハンドラの登録・解除を、
+一つの同期処理として管理することができます。
+
+また、複数の `useEffect` 間で WebSocket の参照を受け渡す必要もなくなります。
+
+このように、密接に関係する同期処理については、
+無理に `useEffect` を分割することで、
+かえって実装や依存関係の管理が複雑になる場合もあります。
+
+## useEffect の分割境界を判断するための指標
+
+ここで、先程の 2 つの具体例について整理してみましょう。
+
+| 具体例 | 問題点 | `useEffect` の記述方法 |
+| --- | --- | --- |
+| チャットルームとの接続管理と、ページタイトルの同期 | 不必要な再同期が発生する | 別々に分割する |
+| WebSocket の接続管理と、その WebSocket に対するイベントハンドラの購読管理 | 同期処理間の依存関係の管理が複雑になる | 一つにまとめる |
+
+前者では、それぞれの同期処理が独立しています。
+
+一方、後者では、それぞれの処理が密接に関係しており、
+一つの同期処理として捉えることができます。
+
+ここで、それぞれの同期処理が必要とするリアクティブな値が異なるということは、
+`useEffect` を分割するべきかどうかを判断する際の一つの指標となります。
+
+しかし、逆に、それぞれの同期処理が必要とするリアクティブな値が同じであるからといって、
+必ずしも一つの `useEffect` にまとめるべきであるとは限りません。
+
+例えば、たまたま同じ `roomId` に依存しているものの、
+互いに独立した外部システムとの同期を行っている場合などです。
+
+このような場合にも、
+それぞれの同期処理を別々の `useEffect` として記述する方が自然でしょう。
+
+あくまで、**一つの独立した同期処理として捉えることができるかどうか** に着目し、
+`useEffect` の分割境界を考えることが重要です。
+
+# おわりに
+
+本記事では、React における副作用の記述方法について、
+その実行目的に着目し、5 つのパターンに分けて解説しました。
+
+一見すると、`useEffect` を使うべきかどうかの判断は、
+経験や慣れに依存するように思えるかもしれません。
+
+しかし、そもそも副作用として記述する必要があるのか、
+そして、何を目的として副作用を実行したいのかを考えることで、
+適切な記述手段は自ずと見えてくると思います。
+
+`useEffect` を利用すること自体を目的とするのではなく、
+実現したいことに対して、適切な副作用の記述手段を選択することが重要です。
+
+今後、`useEffect` を利用したいと思った際には、
+是非、本記事で紹介したパターンを思い出してみてください！
+
+ここまで読んでいただきありがとうございました！
