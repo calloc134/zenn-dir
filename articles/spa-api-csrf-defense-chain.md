@@ -640,7 +640,14 @@ Origin ヘッダが存在しない場合や、値が `null` である場合に�
 拒否するか、別の防御機構によって安全性を確認する必要があります。
 :::
 
-## Sec-Fetch-Site ヘッダ検証による防御
+なお、`Sec-Fetch-Site` ヘッダを利用した防御機構も存在します。
+ただし、`same-site` を許可する場合には、SameSite 属性と同様に、
+same-site な別オリジンからの攻撃を防御できない点に注意が必要です。
+
+また、CSRF トークンを利用した防御機構も存在します。
+それぞれの詳細については、以下にまとめました。
+
+:::details Sec-Fetch-Site ヘッダ検証による防御
 
 リクエストの送信元に関する情報を取得するためのヘッダとして、
 Fetch Metadata Request Headers と呼ばれるものも存在します。
@@ -700,7 +707,9 @@ Origin ヘッダ検証など、別の防御機構が必要になります。
 なお、`Sec-Fetch-Site` ヘッダが存在しない場合についても、
 無条件で許可するのではなく、別の検証を行うか拒否する必要があります。
 
-## CSRF トークンによる防御
+:::
+
+:::details CSRF トークンによる防御
 
 ここまで、リクエストの送信元に関するヘッダを利用した防御機構について考えてきました。
 
@@ -751,6 +760,8 @@ X-CSRF-Token: <csrf-token>
 今回は詳細については割愛します。
 
 https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#token-based-mitigation
+
+:::
 
 ## Content-Type の検証による防御
 
