@@ -82,6 +82,8 @@ HTML のフォーム送信については、挙動に違いがある場合に適
 
 このように、**cross-origin であっても same-site となる場合がある** ことに注意してください。
 
+![https://app.example.com と https://api.example.com はホスト名が異なるため別オリジンです。スキームと登録可能ドメインは共通なので、同じサイトに属します。](/images/spa-api-csrf-defense-chain/origin-and-site.png =440x)
+
 後述する CORS ポリシーではオリジンの関係が、
 クッキーの SameSite 属性ではサイトの関係が重要になります。
 
@@ -130,6 +132,8 @@ API と same-site である場合と、cross-site である場合が考えられ
 
 逆に言えば、攻撃者が取り得るすべての経路について、
 いずれかのステップで **チェーンを断ち切る** ことができれば、CSRF 攻撃を防御できるわけです。
+
+![本リクエストの送信、認証クッキーの付与、サーバでの受理と状態変更がすべてそろうと CSRF が成立します。例えば、送信元を検証してサーバが拒否すれば、その経路を断ち切れます。](/images/spa-api-csrf-defense-chain/csrf-chain.png =520x)
 
 ここで、代表的な CSRF 防御機構を、それぞれのステップに対応させてみましょう。
 
@@ -295,6 +299,8 @@ HTTP メソッドについて、それぞれの関係を整理してみましょ
 つまり、HTTP メソッドを正しく使い分けていたとしても、
 プリフライトリクエストが必ず発生するとは限らないわけです。
 
+![記事で扱う HTTP メソッドのうち GET と HEAD は safe で、条件次第で simple request にもなります。OPTIONS は safe だけに該当し、POST は safe ではありませんが simple request になり得ます。](/images/spa-api-csrf-defense-chain/safe-and-simple.png =480x)
+
 ### simple request を利用した攻撃の具体例
 
 例えば、ユーザのプロフィールを更新する API が存在するとします。
@@ -366,6 +372,8 @@ CSRF 攻撃において、攻撃者はレスポンスを読み取る必要があ
 
 したがって、simple request に該当するリクエストについては、
 CORS ポリシーだけでリクエストの送信を阻止することはできません。
+
+![送信元が許可されない場合、必要なプリフライトで許可が得られなければブラウザは本リクエストを送りません。simple request は API に届き、JavaScript が応答を読めなくても処理は実行され得ます。](/images/spa-api-csrf-defense-chain/cors-two-stops.png =520x)
 
 :::message
 今回想定する正規アプリケーションは SPA ですが、
@@ -510,6 +518,8 @@ SameSite 属性では、オリジンではなくサイトの関係に着目す�
 
 これが、SameSite 属性を利用した CSRF 防御の限界です。
 
+![Fetch API で SameSite が Strict または Lax の場合、ケース①・③の cross-site では認証クッキーが付きません。②・④は別オリジンでも same-site なので、クッキーが付く場合があります。](/images/spa-api-csrf-defense-chain/samesite-cookie.png =480x)
+
 なお、今回考える 4 つのケースでは、正規 SPA と API はいずれも same-site であるため、
 `Strict` や `Lax` を指定していても、正規 SPA からのリクエストは SameSite 属性によって制限されません。
 
@@ -632,6 +642,8 @@ Origin ヘッダ検証では、リクエストが simple request であるかど
 
 そのため、正規 SPA のオリジンとの完全一致によって検証を行うことで、
 4 つのケースすべてにおいて防御が可能です。
+
+![ケース④では app.example.com と evil.example.com はどちらも API と同一サイトです。許可する Origin を https://app.example.com に限定すると、送信元を区別できます。](/images/spa-api-csrf-defense-chain/origin-allowlist.png =480x)
 
 :::message
 Origin ヘッダが存在しない場合や、値が `null` である場合についても注意が必要です。
@@ -807,6 +819,8 @@ Content-Type が指定されていないリクエストを拒否する場合は�
 このように、ステップ 1 とステップ 3 の防御を組み合わせることで、
 CSRF 攻撃を防御することができます。
 
+![許可しない別オリジンからの POST を想定します。application/json はプリフライトで本リクエストを止め、simple request として届いた text/plain は JSON 専用の API が受理前に拒否します。](/images/spa-api-csrf-defense-chain/two-defense-points.png =520x)
+
 https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#disallowing-simple-requests
 
 ### JSON API であれば安全なのか？
@@ -937,6 +951,8 @@ app.post("/api/profile", async (c) => {
 
 これにより、JSON 形式のデータを持つ `text/plain` のリクエストについても、
 状態変更処理を行う前に拒否することができます。
+
+![記事の Hono の実装例では、先に Content-Type のメディアタイプを検証します。application/json 以外や未指定なら 415 を返し、一致した場合に c.req.json() で本文をパースします。](/images/spa-api-csrf-defense-chain/json-media-type.png =480x)
 
 適切な CORS ポリシーと組み合わせることで、
 ステップ 1 あるいはステップ 3 で攻撃のチェーンを断ち切ることができるわけです。
