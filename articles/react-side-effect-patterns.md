@@ -29,6 +29,8 @@ React における典型的な副作用は、
 
 更に、それぞれを細分化すると、以下のようになります。
 
+![A は外部システムとの継続的な同期、B は特定のイベントに応じた処理です。A-1：コンポーネントのライフサイクルに合わせた外部システムの初期化・破棄。A-2：React の値を外部システムに反映。A-3：外部システムの値を React に取り込む。B-1：JSX のイベントハンドラ属性を利用。B-2：外部イベントを自前で購読。](/images/react-side-effect-patterns/five-patterns.png =480x)
+
 | パターン | 記述手段 |
 | --- | --- |
 | A-1：コンポーネントのライフサイクルに合わせた外部システムの初期化・破棄 | `useEffect` |
@@ -246,6 +248,8 @@ return <input ref={inputRef} />;
 `useRef` は、処理を実行するタイミングを管理するものではなく、
 **処理に必要な値や DOM ノードへの参照を保持するための補助的な手段** です。
 
+![クリック回数は開発者が countRef.current に書き込みます。JSX の ref 属性に inputRef を指定すると、React が入力欄の DOM ノードへの参照を inputRef.current に格納します。](/images/react-side-effect-patterns/ref-two-uses.png =440x)
+
 なお、`ref.current` は可変な値であるため、
 原則としてレンダー処理中には読み書きせず、
 イベントハンドラやエフェクト内で利用します。
@@ -368,6 +372,8 @@ React に DOM ノードへの参照を格納してもらっています。
 後者は特定のイベントに応じた処理を目的としています。
 
 冒頭で示したパターン A・B は、この違いに着目したものです。
+
+![選択中のユーザ情報を取得して画面を最新に保つのは A-3 です。保存ボタンを押したときにだけ設定値を送信するのは B-1 です。](/images/react-side-effect-patterns/request-purpose.png =480x)
 
 # パターン A：外部システムとの継続的な同期を目的とした副作用
 
@@ -535,6 +541,8 @@ function VideoPlayer({ isPlaying }: { isPlaying: boolean }) {
 マウント時および `isPlaying` の値が変化した際に、
 その値に応じた再生・一時停止の指示を行います。
 
+![isPlaying が true なら play()、false なら pause() を呼び出します。useEffect が、React の値に合わせて video 要素に指示を出します。](/images/react-side-effect-patterns/video-sync.png =440x)
+
 この例では、現在の値に応じて操作を行うだけで同期できるため、
 セットアップ処理のみで実装しています。
 
@@ -683,6 +691,8 @@ useEffect(() => {
 
 このように、A-1 と A-2 は組み合わせて利用することもできます。
 
+![A-1 の接続管理に A-2 の接続先の同期を組み合わせます。roomId が変わると以前のルームから切断し、新しいルームに接続します。](/images/react-side-effect-patterns/room-connection.png =520x)
+
 ## パターン A-3：外部システムの値を React に取り込む副作用
 
 これまでは、React が管理する値に合わせて外部システムを同期させる例を見てきました。
@@ -781,6 +791,8 @@ state や `useEffect` を経由する必要はありません。
 
 副作用を実行するきっかけと、その処理自体を同じ場所に記述できるため、
 コードの意図も明確になります。
+
+![ボタンのクリックを shouldSave に記録して useEffect から送信する方法に対し、イベントハンドラから直接 saveSettings() を呼ぶと、保存のきっかけと処理を一緒に記述できます。](/images/react-side-effect-patterns/save-on-click.png =480x)
 
 ## パターン B-2：外部イベントを自前で購読する
 
@@ -1012,6 +1024,8 @@ useEffect(() => {
 これにより、イベントハンドラを登録し直すことなく、
 イベント発生時にコミット済みの最新の `muted` の値を参照できます。
 
+![useEffect で offline イベントを購読し、useEffectEvent がイベント発生時にコミット済みの最新の muted を読み取ります。ミュートの切り替えだけでは購読し直しません。](/images/react-side-effect-patterns/muted-effect-event.png =480x)
+
 ここで、パターン B-2 に含まれる 2 種類の処理について整理してみましょう。
 
 | 処理 | リアクティブな値が変化した際の扱い |
@@ -1046,6 +1060,8 @@ useEffect(() => {
 どちらもブラウザのイベントを購読することになりますが、
 前者はイベントに応じた処理、
 後者は外部システムとの同期を目的としている点が異なります。
+
+![A-3 はブラウザの現在のオンライン・オフライン状態を UI に反映し続けます。B-2 はオフラインになった瞬間に通知を表示します。](/images/react-side-effect-patterns/offline-state-and-event.png =480x)
 
 ブラウザのオンライン・オフライン状態は、
 `navigator.onLine` という値を参照することで取得できます。
@@ -1228,6 +1244,8 @@ React に管理を委ねることができます。
 以前のリクエストが新しいリクエストよりも後に完了した場合、
 古いデータで state を上書きしてしまう可能性があります。
 
+![ユーザ 1 の取得中にユーザ 2 を選ぶと、2 の応答が先に届くことがあります。遅れて届いた 1 の応答で state を更新すると、選択と表示が食い違います。](/images/react-side-effect-patterns/request-race.png =520x)
+
 これらの問題に対処する仕組みをすべて自前で実装するのは、
 なかなか大変です。
 
@@ -1407,6 +1425,8 @@ React は、同じ位置にあるコンポーネントでも、
 このように、**コンポーネント全体の state を初期化したい場合** には、
 `key` 属性を利用できます。
 
+![Profile の key に userId を指定すると、ユーザの切り替え時に別の Profile として扱われます。前のユーザのコメントは引き継がれず、配下の state も初期化されます。](/images/react-side-effect-patterns/profile-key.png =440x)
+
 ### 具体例：ユーザの操作に応じて state を更新する
 
 例えば、クリアボタンが押された際に、
@@ -1555,6 +1575,8 @@ useEffect(() => {
 チャットルームとの接続を維持したまま、
 タイマーのみを設定し直すことができます。
 
+![チャット接続とタイマーが同じエフェクトにあると、intervalMs を変えたときにチャットも再接続します。同期処理を分けると、タイマーだけを設定し直せます。](/images/react-side-effect-patterns/independent-effects.png =520x)
+
 React の公式ドキュメントでも、
 **それぞれのエフェクトを独立した同期処理として考えること** が推奨されています。
 
@@ -1649,6 +1671,8 @@ WebSocket の生成・破棄と、それに対するイベントハンドラの�
 一つの同期処理として管理できるようになります。
 
 また、複数のエフェクト間で WebSocket の参照を受け渡す必要もありません。
+
+![socketUrl が変わったとき、依存配列が空の別のエフェクトは新しい WebSocket にハンドラを登録しません。接続と購読を一緒に管理すると、新しい接続先にハンドラも登録されます。](/images/react-side-effect-patterns/websocket-subscription.png =520x)
 
 ## useEffect の分割境界を判断するための指標
 
