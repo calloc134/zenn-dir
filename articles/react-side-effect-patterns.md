@@ -573,32 +573,31 @@ function VideoPlayer({ isPlaying }: { isPlaying: boolean }) {
 一方、外部システムが提供する API によっては、
 ある状態を成立させる操作と、その状態を解除する操作を組み合わせる必要があります。
 
+このような場合には、
+**その状態を維持したい期間を、一つの同期処理として捉える** ことができます。
+
 #### ダイアログの開閉
 
 例えば、HTML の `<dialog>` 要素を、
 React が管理する `isOpen` という値に合わせて開閉する場合を考えてみましょう。
 
 `<dialog>` 要素には、
-モーダルダイアログとして開くための `showModal()` メソッドと、
+非モーダルダイアログとして開くための `show()` メソッドと、
 閉じるための `close()` メソッドが存在します。
 
-以下のように、`isOpen` の値に合わせて開閉することができます。
+ここでは、ダイアログの開閉を `isOpen` の値によってのみ制御するものとします。
+
+以下のように記述することができます。
 
 ```tsx
-function Modal({
-  isOpen,
-  onRequestClose,
-}: {
-  isOpen: boolean;
-  onRequestClose: () => void;
-}) {
+function Dialog({ isOpen }: { isOpen: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog || !isOpen) return;
 
-    dialog.showModal();
+    dialog.show();
 
     return () => {
       dialog.close();
@@ -606,36 +605,36 @@ function Modal({
   }, [isOpen]);
 
   return (
-    <dialog
-      ref={ref}
-      onCancel={(event) => {
-        event.preventDefault();
-        onRequestClose();
-      }}
-    >
+    <dialog ref={ref}>
       ダイアログの内容
     </dialog>
   );
 }
 ```
 
-この例では、`isOpen` が `true` である場合に、
-セットアップ処理によってダイアログを開きます。
+この例では、`isOpen` が `true` である間、
+ダイアログが開いている状態を維持することが、同期処理の目的となります。
 
-そして、`isOpen` の値が `false` になった場合や、
-コンポーネントがアンマウントされた場合は、
-クリーンアップ処理によってダイアログを閉じます。
-
-また、Escape キーなどによって閉じる操作が行われた場合には、
-`onRequestClose()` を通じて、親コンポーネントに `isOpen` の更新を依頼します。
-
-外部システムが提供する API によっては、
-以前開始した処理を停止しなければ、再度処理を開始できない場合もあります。
-
-このような場合にも、クリーンアップ処理を利用して、
-**以前のセットアップ処理による影響を解除する** ようにします。
+では、`isOpen` が `true` から `false` に変化し、
+再び `true` になった場合の処理の流れを見てみましょう。
 
 ![isOpen が true のときに showModal() でダイアログを開きます。false に変わるかアンマウントされると、そのセットアップが返したクリーンアップで close() を呼びます。](/images/react-side-effect-patterns/dialog-cleanup.png =480x)
+
+ここで、`isOpen` が `false` に変化した際に、
+ダイアログを閉じているのは、2 回目のセットアップ処理ではなく、
+1 回目のセットアップ処理に対応するクリーンアップ処理です。
+
+また、2 回目のセットアップ処理では何も行っていないため、
+対応するクリーンアップ関数も返していません。
+
+この例では、セットアップ処理内で `isOpen` の値に応じて
+`show()` と `close()` を呼び分けることも可能です。
+
+しかし、セットアップ処理とクリーンアップ処理を対にすることで、
+**ダイアログを開いておく期間を、一つの同期処理として捉える** ことができます。
+
+このように、セットアップ処理によって成立させた状態を、
+対応するクリーンアップ処理によって解除する、という形で記述することもできます。
 
 ### 依存配列には何を指定するべきか？
 
