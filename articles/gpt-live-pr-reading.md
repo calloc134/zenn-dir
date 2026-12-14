@@ -2,7 +2,7 @@
 title: "苦手なコードリーディングを得意な思考領域に引き込む ― 認知補完と思考増幅"
 emoji: "🧠"
 type: "idea"
-topics: ["ai", "chatgpt", "コードレビュー"]
+topics: ["ai", "chatgpt", "コードレビュー", "コードリーディング", "思考法"]
 published: false
 ---
 
