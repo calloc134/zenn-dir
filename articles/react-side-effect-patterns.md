@@ -56,6 +56,8 @@ props・state・context などを入力として、
 
 概念的には、以下のような関数として捉えることができます。
 
+![props・state・context を入力として、関数コンポーネントがあるべき UI を計算します。](/images/react-side-effect-patterns/render-inputs.png =440x)
+
 $$
 f(\mathrm{props}, \mathrm{state}, \mathrm{context}) = \mathrm{UI}
 $$
@@ -73,11 +75,15 @@ React は、その値が変化したことを自動では把握できません�
 そのため、外部システムの値を UI に反映したい場合には、
 **React がその変化を把握できる形で取り込む** 必要があります。
 
+![外部の値を直接読んでも React に変更は伝わりません。変更を購読して state に取り込むと、React は新しい値を使って UI を計算できます。](/images/react-side-effect-patterns/external-change.png =480x)
+
 ## レンダー処理中に外部システムを操作すると何が問題なのか？
 
 例えば、レンダー処理中に外部サーバへの注文リクエストを送信すると、
 ユーザが注文ボタンを押していなくても、
 コンポーネントがレンダーされるたびに注文が送信されてしまいます。
+
+![注文ボタンを一度も押さなくても、注文処理をレンダー中に書くと、初回レンダーでも再レンダーでも注文が送られます。](/images/react-side-effect-patterns/order-on-render.png =480x)
 
 そもそもレンダー処理は、あるべき UI を導出するための処理であり、
 注文を送信するための処理ではありません。
@@ -88,6 +94,8 @@ React は、その値が変化したことを自動では把握できません�
 ## React における副作用の扱い
 
 ここまでの解説を整理してみましょう。
+
+![外部の変化は React が把握できる形で入力に取り込みます。レンダーは UI の計算に専念し、外部への操作はエフェクトやイベントハンドラに分けます。](/images/react-side-effect-patterns/render-boundary.png =480x)
 
 | 外部システムとのやり取り | レンダー処理中に行う場合の問題 | 対処方法 |
 | --- | --- | --- |
@@ -117,6 +125,8 @@ useEffect(() => {
 
 `useEffect` を構成する要素は、以下の通りです。
 
+![useEffect にセットアップ関数を渡し、必要に応じて依存配列を指定します。セットアップ関数は、同期を停止するクリーンアップ関数を返せます。](/images/react-side-effect-patterns/effect-arguments.png =480x)
+
 | 要素 | 説明 |
 | --- | --- |
 | **セットアップ関数** | 外部システムとの同期を開始する関数 |
@@ -141,12 +151,7 @@ useEffect(() => {
 
 基本的には、以下のような流れで処理が実行されます。
 
-```mermaid
-flowchart TD
-    A["コンポーネントのマウント"] --> B["セットアップ処理"]
-    B --> C["コンポーネントのアンマウント"]
-    C --> D["クリーンアップ処理"]
-```
+![依存配列が空の場合の基本的な流れです。マウント後にセットアップし、通常の再レンダーでは同期を保ち、アンマウント時にクリーンアップします。](/images/react-side-effect-patterns/empty-dependencies.png =480x)
 
 ### 依存配列に値を指定した場合
 
@@ -174,15 +179,7 @@ React は前回と今回の依存配列の各要素を `Object.is` によって�
 
 処理の流れは以下のようになります。
 
-```mermaid
-flowchart TD
-    A["コンポーネントのマウント"] --> B["セットアップ処理"]
-    B --> C{"依存値の変化・アンマウント"}
-    C -->|"依存値が変化した状態で再レンダー<br/>レンダー結果の反映後"| D["クリーンアップ処理<br/>以前の値"]
-    D --> E["セットアップ処理<br/>新しい値"]
-    E --> C
-    C -->|"アンマウント"| F["クリーンアップ処理"]
-```
+![マウント後に同期を開始し、依存値が同じ間は継続します。値が変わるたびにコミット後、前の値でクリーンアップし、新しい値でセットアップします。アンマウント時には最後の同期を解除します。](/images/react-side-effect-patterns/dependency-cycle.png =520x)
 
 なお、依存配列自体を省略した場合は、
 レンダー結果がコミットされるたびにエフェクトが実行されます。
@@ -328,14 +325,7 @@ React によって `null` が設定されます。
 
 処理の流れを図にすると、以下のようになります。
 
-```mermaid
-flowchart TD
-    A["useRef で ref オブジェクトを取得<br/>current: null"]
-    A --> B["JSX の ref 属性に指定"]
-    B --> C["React が DOM ノードへの参照を格納<br/>current: HTMLInputElement"]
-    C --> D["イベントハンドラなどから DOM ノードを操作"]
-    C --> E["DOM ノードの取り除き<br/>current: null"]
-```
+![useRef で初期値を null にし、JSX の ref 属性に渡します。React が DOM ノードへの参照を current に設定すると、イベントハンドラから操作できます。ノードが取り除かれると current は null に戻ります。](/images/react-side-effect-patterns/dom-ref-cycle.png =480x)
 
 `useRef` 自体が DOM ノードへの参照を取得するための仕組みなのではありません。
 
@@ -393,6 +383,8 @@ React のコンポーネントと同期させたい場合があります。
 **React と外部システムの間で、あるべき関係を継続的に維持したい**
 という点です。
 
+![A-1 はコンポーネントのライフサイクルに合わせて外部システムを初期化・破棄します。A-2 は React の値を外部に反映し、A-3 は外部の値を React に取り込みます。](/images/react-side-effect-patterns/sync-relationships.png =520x)
+
 このような副作用について、3 つのパターンに分けて解説します。
 
 ## パターン A-1：コンポーネントのライフサイクルに合わせて外部システムを初期化・破棄する副作用
@@ -428,6 +420,8 @@ useEffect(() => {
 接続の確立をセットアップ関数に、
 接続の解除をクリーンアップ関数に記述することで、
 外部サーバとの接続をコンポーネントのライフサイクルに紐づけることができます。
+
+![マウント後にセットアップ関数で connect() を呼び、接続を維持します。アンマウント時にはクリーンアップ関数で disconnect() を呼んで切断します。](/images/react-side-effect-patterns/connection-lifetime.png =480x)
 
 :::details 具体例：React に対応していないライブラリの初期化・破棄
 
@@ -501,6 +495,8 @@ React が管理する値と外部システムの状態を同期させること�
 その値に応じて実際の動画を再生・一時停止したい場合などが該当します。
 
 このような副作用にも `useEffect` を利用します。
+
+![React が管理する値をレンダー結果に反映した後、useEffect が外部 API を呼び出して外部システムの状態を合わせます。](/images/react-side-effect-patterns/state-to-system.png =440x)
 
 ただし、外部システムが提供する API の性質によって、
 同期処理の記述方法は異なります。
@@ -620,6 +616,8 @@ function Modal({
 このような場合にも、クリーンアップ処理を利用して、
 **以前のセットアップ処理による影響を解除する** ようにします。
 
+![isOpen が true のときに showModal() でダイアログを開きます。false に変わるかアンマウントされると、そのセットアップが返したクリーンアップで close() を呼びます。](/images/react-side-effect-patterns/dialog-cleanup.png =480x)
+
 ### 依存配列には何を指定するべきか？
 
 先程の動画プレイヤーの例では、
@@ -665,6 +663,8 @@ React が管理する値によって「どのような状態であるべきか�
 つまり、パターン A-2 における `useEffect` は、
 **React の宣言的な世界と、外部システムの命令的な世界を橋渡しする役割**
 を担っているとも言えます。
+
+![React 側で再生中・表示中といった望む状態を表し、useEffect で play() や showModal() などの命令的な API を呼び出します。](/images/react-side-effect-patterns/declarative-to-imperative.png =480x)
 
 ### パターン A-1 と A-2 の関係
 
@@ -718,6 +718,8 @@ useEffect(() => {
 
 これらの処理は、現在の状態に合わせて外部システムと同期することではなく、
 **特定のイベントが発生したこと自体に応答すること** が目的です。
+
+![保存ボタンのクリックでデータを送信し、特定のキーを押したら通知を閉じ、オフラインになったら通知を表示します。いずれもイベントの発生に応答する処理です。](/images/react-side-effect-patterns/event-response.png =480x)
 
 このような副作用は、イベントハンドラ内に記述します。
 
@@ -814,6 +816,8 @@ state や `useEffect` を経由する必要はありません。
 
 ブラウザが管理するイベントの購読状態を変更しているためです。
 
+![ブラウザにイベントハンドラを登録すると購読中になり、同じイベントハンドラを解除すると購読が終了します。どちらの操作もブラウザ側の状態を変えます。](/images/react-side-effect-patterns/browser-listeners.png =480x)
+
 コンポーネントのライフサイクルに合わせて購読を管理したい場合には、
 パターン A-1 と同様に `useEffect` を利用します。
 
@@ -836,6 +840,8 @@ useEffect(() => {
 
 このコードには、目的の異なる 2 種類の副作用が存在しています。
 
+![A-1 はコンポーネントのライフサイクルに合わせてイベントハンドラを登録・解除します。B は offline イベントの発生に応じて通知します。](/images/react-side-effect-patterns/subscription-and-response.png =480x)
+
 | 副作用 | 実行する目的 |
 | --- | --- |
 | イベントハンドラの登録・解除 | コンポーネントのライフサイクルとの同期 (A-1) |
@@ -843,14 +849,7 @@ useEffect(() => {
 
 処理の流れを図にすると、以下のようになります。
 
-```mermaid
-flowchart TD
-    A["セットアップ処理"] --> B["イベントハンドラの登録"]
-    B --> C["イベントを購読している状態"]
-    C -->|"offline イベント"| D["イベントハンドラ内で通知を表示"]
-    D --> C
-    C -->|"クリーンアップ処理"| E["イベントハンドラの登録解除"]
-```
+![セットアップでハンドラを登録します。購読中に offline イベントが起きるたびにハンドラが通知を表示し、購読は続きます。クリーンアップで登録を解除します。](/images/react-side-effect-patterns/offline-listener-flow.png =520x)
 
 つまり、パターン B-2 は、
 **パターン A-1 と、イベントハンドラによる副作用の記述を組み合わせたパターン**
@@ -1024,7 +1023,7 @@ useEffect(() => {
 これにより、イベントハンドラを登録し直すことなく、
 イベント発生時にコミット済みの最新の `muted` の値を参照できます。
 
-![useEffect で offline イベントを購読し、useEffectEvent がイベント発生時にコミット済みの最新の muted を読み取ります。ミュートの切り替えだけでは購読し直しません。](/images/react-side-effect-patterns/muted-effect-event.png =480x)
+![useEffect は購読を管理し、購読に必要な値が変わると再同期します。useEffectEvent で定義した処理は、イベント発生時にコミット済みの最新の props や state を読み取れます。そこで読むだけの値が変わっても購読は続きます。](/images/react-side-effect-patterns/effect-event-roles.png =520x)
 
 ここで、パターン B-2 に含まれる 2 種類の処理について整理してみましょう。
 
@@ -1086,11 +1085,15 @@ useEffect(() => {
 それだけで再レンダーが行われるわけではないため、
 依存配列に指定するだけでは外部状態を同期できません。
 
+![navigator.onLine が変わっても、それだけでは再レンダーされず、依存値の比較も行われません。別のきっかけで再レンダーしたときに前回の値と比較できます。](/images/react-side-effect-patterns/dependency-comparison.png =480x)
+
 ### useEffect と useState を組み合わせた実装
 
 ブラウザが提供する `online`・`offline` イベントを購読し、
 イベントが発生した際に React の state を更新することで、
 ブラウザのオンライン・オフライン状態を UI に反映できます。
+
+![useEffect で online と offline を購読します。登録直後とイベント発生時に navigator.onLine を読み、state を更新して現在の通信状態を UI に反映します。](/images/react-side-effect-patterns/online-state-update.png =480x)
 
 また、パターン B-2 の通知の例とは異なり、
 初回の値の取得も行う必要があります。
@@ -1185,6 +1188,8 @@ function OnlineStatus() {
 実際の購読管理や、値の変化に応じた再レンダーについては、
 React に管理を委ねることができます。
 
+![開発者は subscribe で購読と解除の方法を、getSnapshot で現在値の読み取り方を定義します。React は購読を管理し、変更通知を受けて現在値を読み直し、値が変われば再レンダーします。](/images/react-side-effect-patterns/external-store-contract.png =520x)
+
 `useEffect` と `useState` を組み合わせた実装と比較すると、
 以下のようになります。
 
@@ -1256,6 +1261,8 @@ React に管理を委ねることができます。
 TanStack Query (React Query) や SWR といった、
 データフェッチ支援ライブラリを利用することもできます。
 
+![開発者が取得対象を識別するキーと取得処理を指定します。TanStack Query や SWR がキーごとにデータを保持し、取得や再取得の結果をコンポーネントに返します。](/images/react-side-effect-patterns/query-cache.png =520x)
+
 :::details 具体例：TanStack Query を利用したデータ取得
 
 TanStack Query v5 を利用して、
@@ -1295,27 +1302,7 @@ const { data, isPending, error } = useQuery({
 ここまでの解説を踏まえて、
 副作用の記述手段を判断するためのフローチャートを作成してみました。
 
-```mermaid
-flowchart TD
-    Start["記述したい処理"] --> Q1{"外部システムとの<br/>やり取りを伴うか？"}
-
-    Q1 -->|No| Internal["React 内部の仕組みで実現する"]
-    Q1 -->|Yes| Q2{"特定の操作や外部イベントが<br/>発生したこと自体に応答したいか？"}
-
-    Q2 -->|Yes| Q3{"JSX のイベントハンドラ属性を<br/>利用できるか？"}
-    Q3 -->|Yes| B1["B-1<br/>イベントハンドラ"]
-    Q3 -->|No| B2["B-2<br/>useEffect による購読管理<br/>＋ イベントハンドラ"]
-
-    Q2 -->|No| Q4{"外部システムの値を<br/>React に取り込みたいか？"}
-    Q4 -->|Yes| A3["A-3<br/>専用フック・ライブラリを優先"]
-    Q4 -->|No| Q5{"React が管理する値を<br/>外部システムに反映したいか？"}
-
-    Q5 -->|Yes| A2["A-2<br/>useEffect"]
-    Q5 -->|No| Q6{"コンポーネントのライフサイクルに<br/>合わせた初期化・破棄を行いたいか？"}
-
-    Q6 -->|Yes| A1["A-1<br/>useEffect"]
-    Q6 -->|No| Review["処理の目的・記述場所を見直す"]
-```
+![外部とのやり取りがなければ React 内で完結します。イベントへの応答は JSX で登録できれば B-1、自前で購読するなら B-2 です。外部の値を取り込むなら A-3、React の値を反映するなら A-2、ライフサイクルに合わせて初期化・破棄するなら A-1 です。いずれにも当てはまらなければ目的や記述場所を見直します。](/images/react-side-effect-patterns/effect-decision-tree.png =520x)
 
 このフローチャートは、コンポーネントに紐づく
 典型的な副作用の記述手段を判断するためのものです。
@@ -1373,6 +1360,8 @@ const fullName = `${lastName} ${firstName}`;
 
 `firstName` や `lastName` の値が変化して再レンダーされる際には、
 新しい値に基づいて `fullName` が算出されます。
+
+![lastName と firstName からレンダー中に fullName を算出します。名を変更すると、次のレンダーで新しい氏名が得られます。fullName 用の state は不要です。](/images/react-side-effect-patterns/derived-full-name.png =440x)
 
 また、計算処理のコストが高い場合には、
 必要に応じて `useMemo` を利用することもできます。
@@ -1446,6 +1435,8 @@ React は、同じ位置にあるコンポーネントでも、
 
 以上の 3 つの具体例について整理してみましょう。
 
+![氏名はレンダー中に計算します。ユーザごとに入力欄を初期化するなら key を切り替えます。クリア操作ではイベントハンドラから state を更新します。](/images/react-side-effect-patterns/react-internal-tools.png =480x)
+
 | 実現したいこと | 記述手段 |
 | --- | --- |
 | props や state から別の値を算出する | レンダー処理中に値を導出する |
@@ -1485,6 +1476,8 @@ createRoot(document.getElementById("root")!).render(
 
 今回のように、アプリケーション全体の初期化が目的であれば、
 わざわざルートコンポーネントの `useEffect` 内に記述する必要はありません。
+
+![クライアント側のエントリーポイントで initializeAnalytics() を実行してから、ルートを作成して App をレンダーします。初期化はコンポーネントのライフサイクルから独立しています。](/images/react-side-effect-patterns/app-entry.png =440x)
 
 **何のライフサイクルに紐づく処理なのか** についても、
 考慮することが重要です。
@@ -1677,6 +1670,8 @@ WebSocket の生成・破棄と、それに対するイベントハンドラの�
 ## useEffect の分割境界を判断するための指標
 
 先程の 2 つの具体例について整理してみましょう。
+
+![チャット接続とタイマーは独立してやり直せるので useEffect を分けます。WebSocket の購読先は接続に依存するため、接続と購読を一つの useEffect で管理します。](/images/react-side-effect-patterns/effect-boundaries.png =520x)
 
 | 具体例 | 同期処理の関係 | `useEffect` の記述方法 |
 | --- | --- | --- |
