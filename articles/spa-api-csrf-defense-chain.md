@@ -31,6 +31,8 @@ CSRF 攻撃が成立し得ることは、意外と見落とされがちです。
 既にログイン済みのユーザが攻撃者の用意したサイトにアクセスし、
 正規 API に対して意図しない状態変更操作を行わされる状況を想定します。
 
+![ログイン済みのユーザが攻撃者サイトを開くと、ブラウザから正規 API へのリクエストが誘発されます。認証クッキーが付き、API が受理すると意図しない状態変更が起こり得ます。](/images/spa-api-csrf-defense-chain/session-scenario.png =480x)
+
 なお、今回は HTTPS での通信を前提とし、
 XSS やログイン CSRF、クライアントサイド CSRF などは考慮しません。
 
@@ -49,6 +51,8 @@ HTML のフォーム送信については、挙動に違いがある場合に適
 
 オリジンは、以下の 3 つの要素の組み合わせによって決まります。
 
+![https://app.example.com:8443 のオリジンは、スキーム https、ホスト名 app.example.com、ポート番号 8443 の組み合わせです。](/images/spa-api-csrf-defense-chain/origin-parts.png =440x)
+
 - スキーム
 - ホスト名
 - ポート番号
@@ -59,6 +63,8 @@ HTML のフォーム送信については、挙動に違いがある場合に適
 ### サイト (Site)
 
 サイトは、以下の 2 つの要素の組み合わせによって決まります。
+
+![同じ URL のサイトは、スキーム https と登録可能ドメイン example.com から決まります。サブドメイン app とポート番号は含めません。](/images/spa-api-csrf-defense-chain/site-parts.png =440x)
 
 - スキーム
 - 登録可能ドメイン (eTLD+1)
@@ -97,6 +103,8 @@ API と same-site である場合と、cross-site である場合が考えられ
 今回は、SPA と API が同一ドメイン、あるいは異なるサブドメインに存在する構成を対象として、
 以下の 4 つのケースについて考えていきます。
 
+![正規 SPA と API の配置は①②が同一ホスト、③④が別サブドメインです。攻撃者サイトは①③が別サイト、②④が API と同じサイトです。](/images/spa-api-csrf-defense-chain/four-configurations.png =480x)
+
 | ケース | SPA | API | 攻撃者サイト |
 | --- | --- | --- | --- |
 | ① | `example.com` | `example.com` | `attacker.net` |
@@ -105,6 +113,8 @@ API と same-site である場合と、cross-site である場合が考えられ
 | ④ | `app.example.com` | `api.example.com` | `evil.example.com` |
 
 それぞれについて、先ほど解説したオリジンとサイトの関係を整理してみましょう。
+
+![正規 SPA と API は全ケースで same-site、うち①②は same-origin です。攻撃者サイトと API は全ケースで cross-origin ですが、②④は same-site です。](/images/spa-api-csrf-defense-chain/origin-site-cases.png =520x)
 
 | ケース | SPA → API | 攻撃者サイト → API |
 | --- | --- | --- |
@@ -178,16 +188,7 @@ CORS を利用することで、サーバ側で許可したオリジンからの
 ここでサーバから適切な許可が得られなかった場合、
 ブラウザは本リクエストを送信しません。
 
-```mermaid
-sequenceDiagram
-    participant B as ブラウザ (攻撃者サイト)
-    participant A as 正規 API
-
-    B->>A: OPTIONS (プリフライトリクエスト)
-    A-->>B: 攻撃者のオリジンを許可しない応答
-    Note over B: CORS の検証に失敗
-    Note over B,A: 本リクエストは送信されない
-```
+![攻撃者サイトからの通信を例に、ブラウザが OPTIONS で事前に確認します。正規 API の応答が送信元を許可しなければ、本リクエストは送られません。](/images/spa-api-csrf-defense-chain/preflight-denied.png =520x)
 
 つまり、プリフライトリクエストが必要な場合、
 攻撃者のオリジンを CORS ポリシーで許可しなければ、
@@ -215,6 +216,8 @@ CORS はオリジン単位で機能するため、
 したがって、プリフライトリクエストが必要になるという前提のもとでは、
 4 つのケースすべてにおいて防御が可能です。
 
+![①②では正規 SPA と API が同一オリジンです。③④では正規 SPA のオリジンだけを許可します。どのケースでも攻撃者のオリジンを許可しなければ、必要なプリフライトで本リクエストを止められます。](/images/spa-api-csrf-defense-chain/preflight-four-cases.png =480x)
+
 :::message
 同一サイト内のオリジンを一律に許可するような CORS 設定を行うと、
 ケース②・④の攻撃者サイトも許可されてしまいます。
@@ -231,6 +234,8 @@ CORS はオリジン単位で機能するため、
 ここで、HTTP メソッドの性質について整理しておきましょう。
 
 HTTP メソッドは、その操作の意味論によって、safe method と unsafe method に分類できます。
+
+![safe method は状態変更を要求しません。unsafe method は状態変更を伴うことがあります。ここではデータの取得と更新を例に比べます。](/images/spa-api-csrf-defense-chain/method-semantics.png =480x)
 
 | 分類 | メソッドの例 | 操作の性質 |
 | --- | --- | --- |
@@ -257,6 +262,8 @@ https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.1
 
 そのため、まずは **safe method で状態変更操作を行わない** ことが重要です。
 
+![GET で設定を読み取るときは、取得後も設定値を維持します。GET を受けただけで設定が変わる設計は避けます。](/images/spa-api-csrf-defense-chain/get-read-only.png =440x)
+
 しかし、unsafe method を利用していれば問題ないのでしょうか？
 
 ## simple request という例外
@@ -267,6 +274,8 @@ https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.1
 いわゆる **simple request** です。
 
 simple request の主な条件は以下の通りです。
+
+![メソッドは GET、HEAD、POST のいずれかです。JavaScript で指定するヘッダは CORS の許可条件を満たし、Content-Type を指定するときは図の 3 種類のいずれかに限られます。](/images/spa-api-csrf-defense-chain/simple-conditions.png =480x)
 
 - HTTP メソッドが `GET`, `HEAD`, `POST` のいずれかである
 - JavaScript から指定するリクエストヘッダが CORS-safelisted の条件を満たす
@@ -333,6 +342,8 @@ Content-Type としては `application/json` ではなく、`text/plain` を指�
 これにより、このリクエストは simple request の条件を満たし、
 プリフライトリクエストを伴わずに送信されます。
 
+![本文の POST は simple request の条件を満たし、プリフライトなしで API に届きます。API に届いた時点では、認証クッキーの付与やサーバでの受理は確定しません。](/images/spa-api-csrf-defense-chain/simple-post.png =440x)
+
 また、`credentials: "include"` を指定することで、
 cross-origin なリクエストにおいてもクッキーの送信を要求しています。
 
@@ -349,16 +360,7 @@ cross-origin なリクエストにおいてもクッキーの送信を要求し�
 では、simple request に対して、
 攻撃者のオリジンを許可しない CORS ポリシーを設定していた場合はどうなるのでしょうか？
 
-```mermaid
-sequenceDiagram
-    participant B as ブラウザ (攻撃者サイト)
-    participant A as 正規 API
-
-    B->>A: POST (simple request)
-    Note over A: リクエストの処理
-    A-->>B: 攻撃者のオリジンを許可しない応答
-    Note over B: レスポンスの読み取りを阻止
-```
+![送信元が許可されない場合、必要なプリフライトで許可が得られなければブラウザは本リクエストを送りません。simple request は API に届き、JavaScript が応答を読めなくても処理は実行され得ます。](/images/spa-api-csrf-defense-chain/cors-two-stops.png =520x)
 
 この場合も、CORS ポリシーによってレスポンスの読み取りは阻止されます。
 
@@ -372,8 +374,6 @@ CSRF 攻撃において、攻撃者はレスポンスを読み取る必要があ
 
 したがって、simple request に該当するリクエストについては、
 CORS ポリシーだけでリクエストの送信を阻止することはできません。
-
-![送信元が許可されない場合、必要なプリフライトで許可が得られなければブラウザは本リクエストを送りません。simple request は API に届き、JavaScript が応答を読めなくても処理は実行され得ます。](/images/spa-api-csrf-defense-chain/cors-two-stops.png =520x)
 
 :::message
 今回想定する正規アプリケーションは SPA ですが、
@@ -455,6 +455,8 @@ Set-Cookie: session=xxx; HttpOnly; Secure; SameSite=Lax
 
 SameSite 属性には、以下の 3 つの値を指定できます。
 
+![Strict は same-site に限ります。Lax は加えて safe method による一部のトップレベルナビゲーションを許容します。None は SameSite による制限を外し、Secure の指定が必要です。](/images/spa-api-csrf-defense-chain/samesite-values.png =480x)
+
 | 値 | 挙動 |
 | --- | --- |
 | `Strict` | same-site なリクエストにのみクッキーを付与する |
@@ -498,6 +500,8 @@ SameSite 属性では、オリジンではなくサイトの関係に着目す�
 
 では、それぞれのケースにおいて、SameSite 属性によるクッキーの付与条件を整理してみましょう。
 
+![Fetch API の場合、①③は cross-site なので Strict と Lax で認証クッキーが付きません。②④は same-site のため付く場合があります。None では全ケースで SameSite による制限がありません。](/images/spa-api-csrf-defense-chain/samesite-cookie.png =480x)
+
 | SameSite 属性 | ケース①・③ (cross-site) | ケース②・④ (same-site) |
 | --- | --- | --- |
 | `Strict` | 付与されない | 付与され得る |
@@ -517,8 +521,6 @@ SameSite 属性では、オリジンではなくサイトの関係に着目す�
 そのため、**SameSite 属性を Strict に設定していたとしても、認証クッキーは付与され得ます。**
 
 これが、SameSite 属性を利用した CSRF 防御の限界です。
-
-![Fetch API で SameSite が Strict または Lax の場合、ケース①・③の cross-site では認証クッキーが付きません。②・④は別オリジンでも same-site なので、クッキーが付く場合があります。](/images/spa-api-csrf-defense-chain/samesite-cookie.png =480x)
 
 なお、今回考える 4 つのケースでは、正規 SPA と API はいずれも same-site であるため、
 `Strict` や `Lax` を指定していても、正規 SPA からのリクエストは SameSite 属性によって制限されません。
@@ -598,16 +600,7 @@ Origin: https://app.example.com
 そのため、サーバ側で `Origin` ヘッダの値を検証し、
 正規 SPA のオリジンと一致しないリクエストを拒否することで、CSRF 攻撃を防御できます。
 
-```mermaid
-sequenceDiagram
-    participant B as ブラウザ (攻撃者サイト)
-    participant A as 正規 API
-
-    B->>A: POST (認証クッキー付き)
-    Note over A: Origin ヘッダを検証
-    Note over A: 許可されたオリジンと不一致
-    A-->>B: 403 Forbidden
-```
+![認証クッキーが付いた POST が届いても、正規 API は Origin が許可した送信元と一致するかを確認します。不一致なら状態変更を行わず、例では 403 を返します。](/images/spa-api-csrf-defense-chain/origin-rejected.png =520x)
 
 https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Headers/Origin
 
@@ -617,6 +610,8 @@ https://developer.mozilla.org/ja/docs/Web/HTTP/Reference/Headers/Origin
 
 どちらもオリジンに着目した防御機構ですが、
 リクエストを拒否する主体が異なります。
+
+![プリフライトで許可が得られなければ、ブラウザは本リクエストを送りません。Origin ヘッダ検証では、サーバがリクエストを受け取った後、状態変更の前に拒否します。](/images/spa-api-csrf-defense-chain/enforcement-points.png =480x)
 
 | 防御機構 | リクエストを拒否する主体 | 防御するステップ |
 | --- | --- | --- |
@@ -632,6 +627,8 @@ Origin ヘッダ検証では、リクエストが simple request であるかど
 
 今回考える 4 つのケースについて、
 それぞれ許可するべき Origin ヘッダの値を整理してみましょう。
+
+![①②で許可するのは https://example.com、③④では https://app.example.com です。送信先がどこであっても、許可値には送信元である正規 SPA のオリジンを使います。](/images/spa-api-csrf-defense-chain/allowed-origins.png =480x)
 
 | ケース | 許可するオリジン |
 | --- | --- |
@@ -738,17 +735,7 @@ CSRF 攻撃を防御する方法も存在します。
 3. 正規 SPA が状態変更リクエストに CSRF トークンを含める
 4. サーバが CSRF トークンの値を検証する
 
-```mermaid
-sequenceDiagram
-    participant S as 正規 SPA
-    participant A as 正規 API
-
-    S->>A: CSRF トークンの取得
-    A-->>S: CSRF トークン
-    S->>A: POST (認証クッキー + CSRF トークン)
-    Note over A: セッションに紐づくトークンを検証
-    A-->>S: 200 OK
-```
+![正規 SPA は API からトークンを取得して、状態変更リクエストに明示的に含めます。API はセッションに紐づく値と照合し、例では一致した場合に 200 OK を返します。](/images/spa-api-csrf-defense-chain/csrf-token-check.png =520x)
 
 ここで重要なのは、認証クッキーとは異なり、
 CSRF トークンは正規 SPA が明示的にリクエストに含める必要があるという点です。
@@ -804,6 +791,8 @@ Content-Type が指定されていないリクエストを拒否する場合は�
 
 攻撃者が取り得る方法を整理してみましょう。
 
+![許可しない別オリジンからの POST を想定します。application/json はプリフライトで本リクエストを止め、simple request として届いた text/plain は JSON 専用の API が受理前に拒否します。](/images/spa-api-csrf-defense-chain/two-defense-points.png =520x)
+
 | 攻撃者が指定する Content-Type | 結果 |
 | --- | --- |
 | `text/plain` など、simple request となるもの | API には到達するが、Content-Type の検証によって拒否される (ステップ 3) |
@@ -819,8 +808,6 @@ Content-Type が指定されていないリクエストを拒否する場合は�
 このように、ステップ 1 とステップ 3 の防御を組み合わせることで、
 CSRF 攻撃を防御することができます。
 
-![許可しない別オリジンからの POST を想定します。application/json はプリフライトで本リクエストを止め、simple request として届いた text/plain は JSON 専用の API が受理前に拒否します。](/images/spa-api-csrf-defense-chain/two-defense-points.png =520x)
-
 https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#disallowing-simple-requests
 
 ### JSON API であれば安全なのか？
@@ -834,6 +821,8 @@ API が JSON 形式のデータを受け取るように実装されている場�
 しかし、必ずしもそうとは限りません。
 
 **リクエストボディを JSON としてパースすることと、Content-Type を検証することは別の操作** だからです。
+
+![Content-Type の検証はヘッダの値が許可されたメディアタイプかを確認します。JSON のパースはボディを読み取って値に変換します。片方に成功しても、もう片方の結果はわかりません。](/images/spa-api-csrf-defense-chain/parse-and-verify.png =480x)
 
 フレームワークによっては、Content-Type に関係なく、
 リクエストボディを JSON としてパースすることが可能な場合があります。
@@ -895,6 +884,8 @@ https://github.com/honojs/hono/blob/main/src/request.ts
 実は、`c.req.json()` では、リクエストボディを JSON としてパースする際に、
 Content-Type が `application/json` であるかどうかの検証は行われません。
 
+![Hono の c.req.json() はリクエストボディを JSON としてパースします。Content-Type が application/json かどうかは、このメソッドでは検証されません。](/images/spa-api-csrf-defense-chain/hono-request-json.png =440x)
+
 この挙動について、Hono の開発者である yusukebe さんに伺ったところ、
 Web 標準の `Request` オブジェクトの `json()` メソッドと同じ挙動になるように実装しているとのことでした。
 
@@ -911,6 +902,8 @@ https://hono.dev/docs/guides/validation
 
 つまり、Hono では **リクエストボディのパースと検証が別の機能として提供されており**、
 どのような検証を行うかについては、アプリケーションの開発者に委ねられているわけです。
+
+![c.req.json() ではパース結果を取得します。バリデーションを使う場合は開発者が検証条件を定め、検証を通った値を c.req.valid("json") で取得します。](/images/spa-api-csrf-defense-chain/hono-validation.png =480x)
 
 ここで、CSRF 防御の観点に立ち返ってみましょう。
 
