@@ -2,8 +2,8 @@
 title: "useEffect は経験則に頼らず「外部システムとのやり取りのパターン」に応じて使おう"
 emoji: "⚛️"
 type: "tech"
-topics: ["react", "frontend", "javascript", "typescript"]
-published: false
+topics: ["react", "useeffect", "hooks", "frontend", "typescript"]
+published: true
 ---
 
 # はじめに
