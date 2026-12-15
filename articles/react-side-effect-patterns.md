@@ -374,15 +374,15 @@ React に DOM ノードへの参照を格納してもらっています。
 例えば、外部サーバとの HTTP リクエストによるやり取りでも、
 以下のようなケースが考えられます。
 
-- 現在選択されているユーザの情報を UI に反映したい
-- ユーザが保存ボタンを押した際に、設定値を送信したい
+- React が管理する設定値を、外部サーバにも常に反映しておきたい
+- ユーザが保存ボタンを押した際に、外部サーバへ設定値を送信したい
 
 前者は外部システムとの継続的な同期、
 後者は特定のイベントに応じた処理を目的としています。
 
 冒頭で示したパターン A・B は、この違いに着目したものです。
 
-![選択中のユーザ情報を取得して画面を最新に保つのは A-3 です。保存ボタンを押したときにだけ設定値を送信するのは B-1 です。](/images/react-side-effect-patterns/request-purpose.png =480x)
+![どちらも React から外部サーバへ設定値を送信します。A-2 では useEffect で設定値を同期し続けます。B-1 では保存ボタンを押したときだけ、onClick ハンドラで送信します。](/images/react-side-effect-patterns/request-purpose.png =480x)
 
 # 外部システムとの継続的な同期（パターン A）
 
@@ -618,7 +618,7 @@ function Dialog({ isOpen }: { isOpen: boolean }) {
 では、`isOpen` が `true` から `false` に変化し、
 再び `true` になった場合の処理の流れを見てみましょう。
 
-![isOpen が true のときに showModal() でダイアログを開きます。false に変わるかアンマウントされると、そのセットアップが返したクリーンアップで close() を呼びます。](/images/react-side-effect-patterns/dialog-cleanup.png =480x)
+![isOpen が true でマウントされると、1 回目のセットアップで show() を呼びます。false に変わると、1 回目のクリーンアップで close() を呼びます。2 回目のセットアップでは何もせず、クリーンアップ関数も返しません。再び true になると、3 回目のセットアップで show() を呼び、アンマウント時にそのクリーンアップで close() を呼びます。](/images/react-side-effect-patterns/dialog-cleanup.png =480x)
 
 ここで、`isOpen` が `false` に変化した際に、
 ダイアログを閉じているのは、2 回目のセットアップ処理ではなく、
@@ -682,7 +682,7 @@ React が管理する値によって「どのような状態であるべきか�
 **React の宣言的な世界と、外部システムの命令的な世界を橋渡しする役割**
 を担っているとも言えます。
 
-![React 側で再生中・表示中といった望む状態を表し、useEffect で play() や showModal() などの命令的な API を呼び出します。](/images/react-side-effect-patterns/declarative-to-imperative.png =480x)
+![React 側で再生中・表示中といった望む状態を表し、useEffect で play() や show() などの命令的な API を呼び出します。](/images/react-side-effect-patterns/declarative-to-imperative.png =480x)
 
 ### パターン A-1 と A-2 の関係
 
