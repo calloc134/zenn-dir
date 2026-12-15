@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1480" height="768" viewBox="0 0 740 384" xml:lang="ja"
+     role="img" aria-labelledby="title description" text-anchor="middle"
+     stroke-linecap="round" stroke-linejoin="round">
+  <title id="title">React の値を動画の音量に反映する</title>
+  <desc id="description">useEffect で、React が管理する volume の値を &lt;video&gt; 要素の volume プロパティに代入します。上段では 0.8 に設定して音量を大きめに、下段では 0.2 に設定して音量を小さめにします。</desc>
+  <style>
+    text {
+      font-family: "Rounded Mplus 1c", "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Noto Sans JP", sans-serif;
+      font-weight: 700;
+      fill: #1A1F26;
+    }
+    .code {
+      font-family: "JetBrains Mono", Menlo, Consolas, monospace;
+      font-weight: 500;
+      fill: #1D5488;
+    }
+  </style>
+  <defs>
+    <path id="arrow" d="M0 0H34M24 -6L34 0L24 6" stroke="#1086F0" stroke-width="3.6" fill="none"/>
+    <g id="video">
+      <rect width="144" height="88" rx="7" fill="#FFFFFF"/>
+      <path d="M0 7Q0 0 7 0H137Q144 0 144 7V56H0Z" fill="#DCEEFA"/>
+      <circle cx="109" cy="16" r="8" fill="#FFFFFF"/>
+      <path d="M0 46L38 18Q42 15 46 18L95 56H0Z" fill="#8DD1FA"/>
+      <path d="M44 56L82 27Q86 24 90 27L115 45L130 35L144 45V56Z" fill="#56B6F5"/>
+      <rect width="144" height="88" rx="7" fill="none" stroke="#1A1F26" stroke-width="3.2"/>
+      <path d="M11 68H16L23 62V82L16 76H11Z" fill="#1D5488"/>
+      <path d="M28 68Q32 72 28 76" fill="none" stroke="#1D5488" stroke-width="2.6"/>
+      <path d="M47 72H132" stroke="#BAC8D4" stroke-width="4.5"/>
+    </g>
+  </defs>
+
+  <rect width="740" height="384" fill="#FFFFFF"/>
+  <g font-size="26">
+    <text x="114" y="46">React の値</text>
+    <text x="383" y="46" class="code">useEffect</text>
+    <text x="632" y="46">DOM への指示</text>
+  </g>
+  <path d="M24 69H716" stroke="#BAC8D4" stroke-width="2"/>
+  <path d="M28 228H712" stroke="#BAC8D4" stroke-width="1.6" stroke-dasharray="5 7"/>
+
+  <g id="volume-high" transform="translate(0 148)" font-size="22">
+    <rect x="23" y="-25" width="182" height="50" rx="7" fill="#DCEEFA"/>
+    <text class="code" x="114" y="8">volume = 0.8</text>
+    <use xlink:href="#arrow" x="219"/>
+    <text class="code" x="383" y="8">video.volume = 0.8</text>
+    <use xlink:href="#arrow" x="513"/>
+    <g transform="translate(560 -59)">
+      <use xlink:href="#video"/>
+      <path d="M33 64Q41 72 33 80" fill="none" stroke="#1D5488" stroke-width="2.6"/>
+      <path d="M47 72H115" stroke="#1086F0" stroke-width="4.5"/>
+      <circle cx="115" cy="72" r="6" fill="#1086F0"/>
+    </g>
+    <text x="632" y="59">音量大きめ</text>
+  </g>
+
+  <g id="volume-low" transform="translate(0 306)" font-size="22">
+    <rect x="23" y="-25" width="182" height="50" rx="7" fill="#DCEEFA"/>
+    <text class="code" x="114" y="8">volume = 0.2</text>
+    <use xlink:href="#arrow" x="219"/>
+    <text class="code" x="383" y="8">video.volume = 0.2</text>
+    <use xlink:href="#arrow" x="513"/>
+    <g transform="translate(560 -59)">
+      <use xlink:href="#video"/>
+      <path d="M47 72H64" stroke="#1086F0" stroke-width="4.5"/>
+      <circle cx="64" cy="72" r="6" fill="#1086F0"/>
+    </g>
+    <text x="632" y="59">音量小さめ</text>
+  </g>
+</svg>
