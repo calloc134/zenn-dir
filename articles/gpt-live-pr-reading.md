@@ -3,7 +3,7 @@ title: "コードが読めなかったから、GPT Live で得意な領域に引
 emoji: "🧠"
 type: "idea"
 topics: ["ai", "chatgpt", "コードレビュー", "コードリーディング", "思考法"]
-published: false
+published: true
 ---
 
 # はじめに
@@ -28,7 +28,7 @@ published: false
 
 コードレビューに対する考え方が変わった経緯については、CARTA TECH BLOG の記事に詳しく書いています。あわせてお読みいただけると嬉しいです！
 
-（CARTA TECH BLOG へのリンク）
+https://techblog.cartaholdings.co.jp/entry/advent-2026-code-review
 
 ただ、コードレビューの意義を理解してなお、コードを読むことへの苦手意識は残っていました。
 
@@ -268,5 +268,5 @@ for article in articles:
 :::message
 コードレビューに対する価値観の変化や、自分自身でコードを理解することでチームへの貢献の幅を広げていくことについては、CARTA TECH BLOG の記事にまとめています。
 
-（CARTA TECH BLOG へのリンク）
+https://techblog.cartaholdings.co.jp/entry/advent-2026-code-review
 :::
