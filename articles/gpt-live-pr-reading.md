@@ -20,6 +20,8 @@ published: true
 
 :::message
 本記事は、CARTA TECH BLOG の記事「PR が読めなかった自分が、コードに向き合えるようになるまで」とあわせて執筆したものです。
+
+https://techblog.cartaholdings.co.jp/entry/advent-2026-code-review
 :::
 
 ## まずは結論から
@@ -43,9 +45,7 @@ published: true
 しかしOJT (育成を担当するチームメンバー) との対話をきっかけに、自分自身がコードを理解することにも価値があると考えるようになりました。
 そこで、毎日 1 時間半ほどチームメンバーの PR を読む時間を設けるようにしました。
 
-コードレビューに対する考え方が変わった経緯については、CARTA TECH BLOG の記事に詳しく書いています。あわせてお読みいただけると嬉しいです！
-
-https://techblog.cartaholdings.co.jp/entry/advent-2026-code-review
+コードレビューに対する考え方が変わった経緯については、CARTA TECH BLOG の記事に詳しく書いています。
 
 ただ、コードレビューの意義を理解してなお、コードを読むことへの苦手意識は残っていました。
 
