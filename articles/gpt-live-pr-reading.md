@@ -21,7 +21,7 @@ published: true
 :::message
 本記事は、CARTA TECH BLOG の記事「PR が読めなかった自分が、コードに向き合えるようになるまで」とあわせて執筆したものです。
 
-@[card](https://techblog.cartaholdings.co.jp/entry/advent-2026-code-review)
+@[card](https://techblog.cartaholdings.co.jp/entry/advent-2026-code-review?ref=zenn)
 :::
 
 ## まずは結論から
@@ -305,5 +305,5 @@ GitHub コネクタで対象の PR を読み込んだらそのまま音声対話
 コードレビューに対する自分の考え方が変わった経緯は、CARTA TECH BLOG の記事にまとめています。
 コードを自分で理解することが、チームへの貢献の幅をどう広げるのかについても書いています。
 
-@[card](https://techblog.cartaholdings.co.jp/entry/advent-2026-code-review)
+@[card](https://techblog.cartaholdings.co.jp/entry/advent-2026-code-review?ref=zenn)
 :::
